@@ -94,6 +94,22 @@ final class Manager {
         switches.update { $0.insert(window.id) }
     }
 
+    private var registryWatch: AgentRegistryWatch?
+
+    func watchAgents() {
+        registryWatch = AgentRegistryWatch(queue: queue) { [weak self] in
+            self?.layoutAgents()
+        }
+    }
+
+    @discardableResult
+    func layoutAgents(require target: WindowID? = nil) -> Bool {
+        let snapshot = AgentSnapshot()
+        if let target, !snapshot.ids.contains(target) { return false }
+        if target == nil && snapshot.creating { return true }
+        return AgentStack.reconcile(snapshot.ids, displays: displays, padding: padding, require: target)
+    }
+
     func activated(_ pid: pid_t) {
         guard pid == front, pid != getpid() else { return }
         if let pending, pending.pid != pid, pending.initial != pid { self.pending = nil }
@@ -109,9 +125,8 @@ final class Manager {
         completeSwitch(pid)
         remember(pid, allowRestore: true)
         if app(pid)?.bundleIdentifier == Binding.safari {
-            let agent = AgentSnapshot()
-            if !agent.creating, !AgentStack.reconcile(agent.ids) {
-                report("Safari background ordering could not be confirmed. Agent windows remain excluded.")
+            if !layoutAgents() {
+                report("Safari background layout could not be confirmed. Agent windows remain excluded.")
             }
         }
     }
@@ -223,14 +238,8 @@ final class Manager {
             }
             return
         }
-        var bundles = binding.bundles
-        let browser = binding.letter == "A"
-        var fallback = bundles[0]
-        if browser, let url = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!),
-           let bundle = Bundle(url: url)?.bundleIdentifier {
-            fallback = bundle
-            if !bundles.contains(bundle) { bundles.append(bundle) }
-        }
+        let bundles = binding.bundles
+        guard let fallback = bundles.first else { return }
         let running = bundles.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
             .filter { !$0.isTerminated }
         let safari = Set(running.filter { $0.bundleIdentifier == Binding.safari }.map(\.processIdentifier))
@@ -438,6 +447,7 @@ final class Manager {
             maximize(left)
             if let other = members.removeValue(forKey: partner.id), other.live {
                 restore(other, partner.original)
+                layoutAgents()
             }
             return
         }
@@ -511,6 +521,7 @@ final class Manager {
         _ = activation.enter(right.id, in: pairs)
         right.focus()
         record(right)
+        layoutAgents()
     }
 
     private func arrange(_ left: Window, _ right: Window, _ display: Display) -> Bool {

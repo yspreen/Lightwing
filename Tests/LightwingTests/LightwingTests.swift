@@ -11,6 +11,59 @@ final class LightwingTests: XCTestCase {
     func member(_ id: WindowID) -> Member { Member(id: id, original: area) }
     func row(_ id: WindowID) -> StackEntry { StackEntry(id: id, frame: area) }
 
+    func testAgentUsesPaddedUsableFrameOnItsOwnMonitor() {
+        let screen = Display(bounds: CGRect(x: -2056, y: 0, width: 2056, height: 1329),
+                             usable: CGRect(x: -2056, y: 39, width: 2056, height: 1290))
+        let displays = [Display(bounds: area, usable: area), screen]
+        let frame = CGRect(x: -2056, y: 39, width: 2002, height: 1265)
+        let stack = [row(chrome), StackEntry(id: agent, frame: frame)]
+        func place(_ padding: CGFloat) -> CGRect? {
+            AgentStack.placement(for: frame, stack: stack, agents: [agent], displays: displays, padding: padding)
+        }
+        XCTAssertEqual(place(12), CGRect(x: -2044, y: 51, width: 2032, height: 1266))
+        XCTAssertEqual(place(0), screen.usable)
+        XCTAssertEqual(place(26), screen.solo(26))
+        XCTAssertNil(place(700))
+    }
+
+    func testAgentFitsUnderOneTileUnlessASoloWindowCoversTheGap() throws {
+        let display = Display(bounds: area, usable: area)
+        let (left, right) = try XCTUnwrap(display.split(12))
+        let tiles = [StackEntry(id: chrome, frame: left), StackEntry(id: spotify, frame: right)]
+        func place(_ frame: CGRect, _ stack: [StackEntry]) -> CGRect? {
+            AgentStack.placement(for: frame, stack: stack + [row(agent)], agents: [agent],
+                                 displays: [display], padding: 12)
+        }
+        XCTAssertEqual(place(area, tiles), left)
+        XCTAssertEqual(place(right, tiles), right)
+        XCTAssertEqual(place(left, tiles + [row(otherChrome)]), display.solo(12))
+        XCTAssertEqual(place(area, [StackEntry(id: chrome, frame: CGRect(x: 0, y: 0, width: 120, height: 90))]),
+                       display.solo(12))
+    }
+
+    func testRegistryWatchHandlesInPlaceAndAtomicWrites() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("agent-windows")
+        try Data().write(to: file)
+        let first = expectation(description: "in-place write")
+        let second = expectation(description: "atomic replacement")
+        let queue = DispatchQueue(label: "test.watch")
+        var seen = Set<WindowID>()
+        let watch = AgentRegistryWatch(queue: queue, url: file) {
+            for id in AgentSnapshot(file: file).ids where seen.insert(id).inserted {
+                if id.number == 1 { first.fulfill() }
+                if id.number == 2 { second.fulfill() }
+            }
+        }
+        defer { withExtendedLifetime(watch) {} }
+        try Data("42 1\n".utf8).write(to: file)
+        wait(for: [first], timeout: 2)
+        try Data("42 2\n".utf8).write(to: file, options: .atomic)
+        wait(for: [second], timeout: 2)
+    }
+
     func testPaddedDesktopAndZeroPadding() throws {
         let d = Display(bounds: area, usable: area)
         XCTAssertEqual(d.solo(12), CGRect(x: 12, y: 12, width: 1416, height: 876))
@@ -121,9 +174,10 @@ final class LightwingTests: XCTestCase {
     }
 
     func testBindingsAreUniqueAndDoNotInterceptTab() {
-        XCTAssertEqual(Binding.all.map(\.letter).joined(), "ABCDEFGQRVWX/")
-        XCTAssertEqual(Set(Binding.all.map(\.code)).count, Binding.all.count)
-        XCTAssertFalse(Binding.all.contains { $0.code == 48 })
+        XCTAssertEqual(Binding.codes.count, 26)
+        XCTAssertEqual(Set(Binding.codes.values).count, 26)
+        XCTAssertFalse(Binding.codes.values.contains(48))
+        XCTAssertFalse(Binding.codes.values.contains(Binding.pair.code))
     }
 }
 
@@ -203,17 +257,83 @@ extension LightwingTests {
 }
 
 extension LightwingTests {
-    func testConfigGroupsAndPadding() throws {
+    func testStockIsInactiveAndNeverOverwritesAnExistingFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("config.json")
+        var active: Configuration?
+        let loader = ConfigFile(url: file) { active = $0 }
+        XCTAssertTrue(try loader.prepare())
+        try loader.reload()
+        XCTAssertTrue(loader.waiting)
+        XCTAssertNil(active)
+        let edited = Configuration.stock.replacingOccurrences(of: #""example":"#, with: #""config":"#)
+        try Data(edited.utf8).write(to: file)
+        XCTAssertFalse(try loader.prepare())
+        try loader.reload()
+        XCTAssertFalse(loader.waiting)
+        XCTAssertEqual(active?.titles["A"], "Browser")
+        XCTAssertEqual(active?.groups.count, 12)
+        XCTAssertEqual(active?.padding, 12)
+    }
+
+    func testSetupPollsUntilActivationThenRequiresExplicitReload() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
-        XCTAssertNil(try Configuration.read(from: file))
-        try Configuration(padding: 0, groups: ["B": ["test.id"]]).save(to: file)
-        let loaded = try XCTUnwrap(Configuration.read(from: file))
-        XCTAssertEqual(loaded.padding, 0)
-        XCTAssertEqual(loaded.bindings().first { $0.letter == "B" }?.bundles, ["test.id"])
-        XCTAssertEqual(loaded.bindings().first { $0.letter == "A" }?.bundles, ["com.google.Chrome", Binding.safari])
-        try Configuration(padding: 12, groups: ["C": []]).save(to: file)
-        XCTAssertThrowsError(try Configuration.read(from: file))
+        var loads = [String]()
+        let first = expectation(description: "First config loads automatically")
+        let loader = ConfigFile(url: file) { config in
+            loads.append(config?.groups.keys.sorted().joined() ?? "")
+            if loads.count == 1 { first.fulfill() }
+        }
+        _ = try loader.prepare()
+        try loader.reload()
+        try Data(#"{"config":{"groups":{"Z":["test.Z"]}}}"#.utf8).write(to: file, options: .atomic)
+        wait(for: [first], timeout: 3)
+        try Data(#"{"config":{"groups":{"A":["test.A"]}}}"#.utf8).write(to: file, options: .atomic)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.2))
+        XCTAssertEqual(loads, ["Z"])
+        try loader.reload()
+        XCTAssertEqual(loads, ["Z", "A"])
+        try Data("{".utf8).write(to: file)
+        XCTAssertThrowsError(try loader.reload())
+        XCTAssertEqual(loads, ["Z", "A"])
+        XCTAssertFalse(loader.waiting)
+    }
+
+    func testOnlyConfiguredLettersAndTitlesAreUsed() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let json = #"{"hint":"keep me","config":{"padding":0,"groups":{"A":["example.one"],"A.title":"Work","Y":["example.one","example.two"],"Z":["example.one"]}}}"#
+        try Data(json.utf8).write(to: file)
+        let config = try XCTUnwrap(Configuration.read(from: file))
+        var calls = [String]()
+        let bindings = config.bindings { calls.append($0); return "First app" }
+        XCTAssertEqual(calls, ["example.one"])
+        XCTAssertEqual(bindings.map(\.letter), ["A","Y","Z","/"])
+        XCTAssertEqual(bindings.map(\.name), ["Work","First app","First app","Pair windows"])
+        XCTAssertEqual(bindings.first?.bundles, ["example.one"])
+        XCTAssertEqual(config.padding, 0)
+        try Configuration.savePadding(18, to: file)
+        let saved = try XCTUnwrap(Configuration.read(from: file))
+        XCTAssertEqual(saved.padding, 18)
+        XCTAssertEqual(saved.titles, config.titles)
+        XCTAssertEqual(saved.groups, config.groups)
+        XCTAssertTrue(try String(contentsOf: file).contains("keep me"))
+    }
+
+    func testInvalidGroupsAndFlatConfigAreRejected() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        for json in [#"{"padding":12,"groups":{"A":["sample"]}}"#,
+                     #"{"config":{"groups":{"Z":[]}}}"#,
+                     #"{"config":{"groups":{"Z.title":"Missing"}}}"#,
+                     #"{"config":{"groups":{"AB":["sample"]}}}"#,
+                     #"{"config":{"groups":{},"padding":true}}"#,
+                     #"{"config":{"groups":{},"padding":-1}}"#] {
+            try Data(json.utf8).write(to: file)
+            XCTAssertThrowsError(try Configuration.read(from: file), json)
+        }
     }
 }
 

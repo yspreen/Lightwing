@@ -6,7 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var issues: [String] = []
     private var active = false
     private var registered = false
-    private let agentPort = AgentPort()
+    private lazy var agentPort = AgentPort { [weak manager = self.manager] id in
+        manager?.layoutAgents(require: id) ?? false
+    }
     private lazy var manager = Manager(picker: Picker()) { [weak self] message in
         DispatchQueue.main.async { self?.notice(message) }
     }
@@ -21,18 +23,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let popover = NSPopover()
     private var hide: DispatchWorkItem?
     private lazy var permissions = PermissionSetup { [weak self] in self?.configure() }
-    private var config = try? Configuration.loaded.get()
-    private var padding: Int {
-        get { config?.padding ?? max(0, UserDefaults.standard.integer(forKey: "padding")) }
-        set { UserDefaults.standard.set(newValue, forKey: "padding") }
+    private var bindings = [Binding]()
+    private var padding = 12
+    private lazy var config = ConfigFile { [weak self] settings in
+        guard let self else { return }
+        self.bindings = settings?.bindings() ?? []
+        self.setPadding(settings?.padding ?? 12)
+        if self.active { self.configure() }
+    }
+
+    private func setPadding(_ value: Int) {
+        padding = value
+        guard active else { return }
+        manager.queue.async {
+            self.manager.padding = CGFloat(value)
+            self.manager.layoutAgents()
+        }
+    }
+
+    @objc private func openConfig() {
+        do {
+            _ = try config.prepare()
+            if !NSWorkspace.shared.open(config.url) { notice("Could not open " + config.url.path) }
+        } catch { notice(error.localizedDescription) }
+    }
+
+    @objc private func reloadConfig() {
+        do {
+            let created = try config.prepare()
+            try config.reload()
+            if created { openConfig() }
+        } catch {
+            notice("Could not load config. " + error.localizedDescription)
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        UserDefaults.standard.register(defaults: ["padding": 12])
         item.button?.image = MenuIcon.make()
         item.button?.toolTip = "Lightwing"
         menu.delegate = self
         item.menu = menu
+        reloadConfig()
         configure()
         if CommandLine.arguments.contains("--setup") { permissions.show() }
     }
@@ -43,9 +74,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             registered = false
             permissions.show()
             return
-        }
-        if case .failure = Configuration.loaded {
-            notice("Invalid ~/.config/lightwing/config.json. Using built-in defaults.")
         }
         if !active {
             guard agentPort.start(queue: manager.queue) else {
@@ -60,20 +88,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             workspace.addObserver(self, selector: #selector(screens), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
             NotificationCenter.default.addObserver(self, selector: #selector(screens),
                                                    name: NSApplication.didChangeScreenParametersNotification, object: nil)
-            screens()
+            let initialDisplays = Display.screens()
             manager.startIndexing()
             let value = CGFloat(padding)
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
             manager.queue.async {
+                self.manager.displays = initialDisplays
                 self.manager.padding = value
+                self.manager.watchAgents()
                 if let front { self.manager.activated(front) }
-                let agents = AgentSnapshot()
-                if !agents.creating && !AgentStack.reconcile(agents.ids) {
-                    DispatchQueue.main.async { self.notice("Agent order could not be verified. Check the active browser sessions.") }
+                if !self.manager.layoutAgents() {
+                    DispatchQueue.main.async { self.notice("Agent layout could not be verified. Check the active browser sessions.") }
                 }
             }
         }
-        issues = shortcuts.register()
+        issues = shortcuts.register(bindings)
         registered = true
         if !issues.isEmpty { notice("Shortcut conflict: " + issues.joined(separator: ", ") + ". Release these shortcuts, then retry.") }
     }
@@ -99,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         manager.queue.async {
             self.manager.displays = displays
             self.manager.cancelPicker()
+            self.manager.layoutAgents()
         }
     }
 
@@ -116,12 +146,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             _ = add(active ? "Retry Shortcuts" : "Enable Lightwing", #selector(configure))
         }
         menu.addItem(.separator())
+        _ = add("Open Config…", #selector(openConfig))
+        _ = add("Reload Config", #selector(reloadConfig))
+        if config.waiting { _ = add("Waiting for config…") }
         let shortcuts = NSMenu()
-        for binding in Binding.all {
+        for binding in bindings {
             shortcuts.addItem(withTitle: "⌥\(binding.letter)    \(binding.name)", action: nil, keyEquivalent: "")
         }
-        add("Shortcuts").submenu = shortcuts
-        _ = add("Padding…    \(padding) pt", #selector(editPadding))
+        if !config.waiting {
+            add("Shortcuts").submenu = shortcuts
+            _ = add("Padding…    \(padding) pt", #selector(editPadding))
+        }
         menu.addItem(.separator())
         _ = add("Quit Lightwing", #selector(quit))
     }
@@ -147,18 +182,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             notice("Enter a nonnegative whole number of points.")
             return
         }
-        if var settings = config {
-            do {
-                settings.padding = points
-                try settings.save(to: Configuration.url)
-                config = settings
-            } catch {
-                notice("Could not save padding: " + error.localizedDescription)
-                return
-            }
+        do {
+            try Configuration.savePadding(points, to: config.url)
+            setPadding(points)
+        } catch {
+            notice("Could not save padding. " + error.localizedDescription)
         }
-        padding = points
-        manager.queue.async { self.manager.padding = CGFloat(points) }
     }
 
     private func notice(_ message: String) {

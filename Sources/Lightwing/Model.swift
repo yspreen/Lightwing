@@ -98,33 +98,16 @@ struct Display {
 struct Binding {
     let letter: String
     let code: UInt32
-    var bundles: [String]
+    let bundles: [String]
     let name: String
 
-    init(_ letter: String, _ code: UInt32, _ name: String, _ bundles: String...) {
-        self.letter = letter
-        self.code = code
-        self.name = name
-        self.bundles = bundles
-    }
-
     static let safari = "com.apple.Safari"
-    static let all = (try? Configuration.loaded.get())?.bindings() ?? defaults
-    static let defaults = [
-        Binding("A", 0, "Browser", "com.google.Chrome", safari),
-        Binding("B", 11, "T3 Code (Nightly)", "com.t3tools.t3code"),
-        Binding("C", 8, "Editor", "dev.zed.Zed", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92"),
-        Binding("D", 2, "Notion", "notion.id"),
-        Binding("E", 14, "Messages", "com.apple.MobileSMS", "net.whatsapp.WhatsApp", "ru.keepcoder.Telegram", "com.tinyspeck.slackmacgap"),
-        Binding("F", 3, "Fork", "com.DanPristupov.Fork"),
-        Binding("G", 5, "Ghostty", "com.mitchellh.ghostty"),
-        Binding("Q", 12, "Figma", "com.figma.Desktop"),
-        Binding("R", 15, "Gmail", "com.apple.Safari.WebApp.FC7A244C-1C78-4D1A-A28D-D4C8B18E89E7"),
-        Binding("V", 9, "Spotify", "com.spotify.client"),
-        Binding("W", 13, "Calendar", "com.apple.iCal"),
-        Binding("X", 7, "Xcode", "com.apple.dt.Xcode"),
-        Binding("/", 44, "Pair windows"),
-    ]
+    static let pair = Binding(letter: "/", code: 44, bundles: [], name: "Pair windows")
+    // Carbon virtual key codes, in alphabetical order on the ANSI keyboard.
+    static let codes = Dictionary(uniqueKeysWithValues: zip(
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init),
+        [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6] as [UInt32]
+    ))
 }
 
 // One attempt per entry into a pair. An app activation and an AX focus

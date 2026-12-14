@@ -11,7 +11,7 @@
 
 Lightwing is a menu bar app for macOS. It pairs individual windows, so you can keep a site preview next to your editor even if you have several browser windows open.
 
-In Zed, press **⌥/** and choose the preview. Lightwing puts Zed on the left and the preview on the right. Switch to your other browser window and press **⌥A** to fill the display. Press **⌥C** to bring Zed and the preview back together.
+With the example shortcuts enabled, open Zed, press **⌥/** and choose the preview. Lightwing puts Zed on the left and the preview on the right. Switch to your other browser window and press **⌥A** to fill the display. Press **⌥C** to bring Zed and the preview back together.
 
 Press **⌥/** again in either window to unpair them. The active window expands to fill the available space on its display.
 
@@ -30,45 +30,38 @@ Drag **Lightwing** into Applications and open it. Click **Allow**, then enable L
 
 This build uses an ad hoc signature. If macOS asks for permission again after a rebuild, [use a persistent signing identity](docs/development.md#signing). If another window manager uses the same shortcuts, quit it and choose **Retry Shortcuts** in Lightwing's menu.
 
-## Shortcuts
+## Set up your shortcuts
 
-Hold Option and press a letter to focus the window you used most recently in that group. An unpaired window fills its current display with a 12-point gap around it. You can change the gap under **Padding…** in the menu bar. The change takes effect the next time Lightwing arranges a window. The same value sets the space between paired windows.
+On first launch, Lightwing opens `~/.config/lightwing/config.json` in your default editor. The file contains an inactive example. Rename `"example"` to `"config"` and save to try it, or replace the file with your own shortcuts.
 
-| Shortcut | Default apps |
-| --- | --- |
-| ⌥A | Safari, Chrome and your default browser |
-| ⌥B | T3 Code |
-| ⌥C | Zed, VS Code and Cursor |
-| ⌥D | Notion |
-| ⌥E | Messages, WhatsApp, Telegram and Slack |
-| ⌥F | Fork |
-| ⌥G | Ghostty |
-| ⌥Q | Figma |
-| ⌥R | Gmail web app |
-| ⌥V | Spotify |
-| ⌥W | Calendar |
-| ⌥X | Xcode |
+Lightwing checks once a second until it reads your first valid config. For later edits, choose **Open Config…** from the menu bar, save your changes, then choose **Reload Config**. If the file has an error, your last working shortcuts stay active.
 
-The **⌥/** picker lists available windows on the same display and Space. Click a window or use the arrow keys and Return. Press Escape to cancel.
-
-**⌘Tab** and the Dock still work as usual. When macOS focuses a paired window, Lightwing tries to bring its partner forward without resizing either window. If the partner stays covered, use the letter shortcut to restore the layout. Pairs last until you unpair them, close either window or quit Lightwing.
-
-## Change the shortcuts
-
-Create `~/.config/lightwing/config.json` to change which apps a letter opens. For example, here's how to use Terminal for **⌥G** and remove the gaps.
+Here's a smaller config that puts your browsers on **⌥A** and Terminal on **⌥G**.
 
 ```json
 {
-  "padding": 0,
-  "groups": {
-    "G": ["com.apple.Terminal"]
+  "config": {
+    "groups": {
+      "A.title": "Browser",
+      "A": ["com.google.Chrome", "com.apple.Safari"],
+      "G": ["com.apple.Terminal"]
+    },
+    "padding": 12
   }
 }
 ```
 
-Restart Lightwing after editing the file. Use the uppercase letters in the table and list each app by its bundle ID. Letters you leave out keep their defaults. If no app in the group is running, Lightwing opens the first one. **⌥A** always includes your default browser and opens it as the fallback.
+Use any uppercase letter A through Z. Lightwing only registers the letters you list. The Shortcuts menu uses the first app's name unless you give the group a title like `"A.title"`. To find an app's bundle ID, run `osascript -e 'id of app "Terminal"'` with its name.
 
-To find a bundle ID, run `osascript -e 'id of app "Terminal"'` with the app's name. The Gmail web app has its own ID on each Mac, so you'll need to set **⌥R** if you use it.
+## Switch and pair windows
+
+Hold Option and press a configured letter to focus the window you used most recently in that group. If none of the apps are running, Lightwing opens the first one in the list.
+
+An unpaired window fills its current display. **Padding…** sets the gap around the edges and between paired windows in points. Set it to zero for no gaps.
+
+The **⌥/** picker lists available windows on the same display and Space. Click a window or use the arrow keys and Return. Press Escape to cancel.
+
+**⌘Tab** and the Dock still work as usual. When macOS focuses a paired window, Lightwing tries to bring its partner forward without resizing either window. If the partner stays covered, use the letter shortcut to restore the layout. Pairs last until you unpair them, close either window or quit Lightwing.
 
 ## Development
 
