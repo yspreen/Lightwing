@@ -22,7 +22,7 @@ Press **⌥/** again in either window to unpair them. The active window expands 
 For a fresh install in Terminal, run this command.
 
 ```sh
-curl -fsSL https://github.com/yspreen/Lightwing/releases/latest/download/Lightwing.zip | tar -xf - -C /Applications && open /Applications/Lightwing.app
+f=$(mktemp) && curl -fsSL https://github.com/yspreen/Lightwing/releases/latest/download/Lightwing.zip -o "$f" && ditto -xk "$f" /Applications && rm "$f" && open /Applications/Lightwing.app
 ```
 
 Lightwing is signed but not notarized by Apple. If macOS blocks the first launch, use **System Settings → Privacy & Security → Open Anyway**.
