@@ -4,6 +4,8 @@
 <h1 align="center">Lightwing</h1>
 <p align="center">Switch windows with Option and a letter. Pair two windows with Option and slash.</p>
 
+[Download Lightwing](https://github.com/yspreen/Lightwing/releases/latest/download/Lightwing.zip), unzip it, and drag **Lightwing.app** into Applications. Requires Apple silicon and macOS 14 or later.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/pair-dark.svg">
   <img src="docs/images/pair-light.svg" width="100%" alt="A code editor and a browser preview paired side by side on one Mac display.">
@@ -17,18 +19,15 @@ Press **⌥/** again in either window to unpair them. The active window expands 
 
 ## Install
 
-You'll need macOS 14 or later and Swift 5.10 or later. To build a copy for your own Mac, run the following in Terminal.
+For a fresh install in Terminal, run this command.
 
 ```sh
-git clone https://github.com/yspreen/Lightwing.git
-cd Lightwing
-LIGHTWING_SIGN_IDENTITY=- ./scripts/build.sh
-open dist
+curl -fsSL https://github.com/yspreen/Lightwing/releases/latest/download/Lightwing.zip | tar -xf - -C /Applications && open /Applications/Lightwing.app
 ```
 
-Drag **Lightwing** into Applications and open it. Click **Allow**, then enable Lightwing in **System Settings → Privacy & Security → Accessibility**. You can reopen setup from **Permissions…** in the menu bar.
+Lightwing is signed but not notarized by Apple. If macOS blocks the first launch, use **System Settings → Privacy & Security → Open Anyway**.
 
-This build uses an ad hoc signature. If macOS asks for permission again after a rebuild, [use a persistent signing identity](docs/development.md#signing). If another window manager uses the same shortcuts, quit it and choose **Retry Shortcuts** in Lightwing's menu.
+Click **Allow** in Lightwing, then enable it under **System Settings → Privacy & Security → Accessibility**. You can reopen setup from **Permissions…** in the menu bar.
 
 ## Set up your shortcuts
 

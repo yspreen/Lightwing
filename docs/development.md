@@ -1,5 +1,18 @@
 # Developing Lightwing
 
+## Build from source
+
+You'll need macOS 14 or later and Swift 5.10 or later. To build a copy for your own Mac, run the following in Terminal.
+
+```sh
+git clone https://github.com/yspreen/Lightwing.git
+cd Lightwing
+LIGHTWING_SIGN_IDENTITY=- ./scripts/build.sh
+open dist
+```
+
+This command uses an ad hoc signature. Drag **Lightwing.app** into Applications and open it. If another window manager uses the same shortcuts, quit it and choose **Retry Shortcuts** in Lightwing’s menu.
+
 ## Signing
 
 Run `swift test` to check the window layouts, pair membership, focus history and agent exclusions. The build script signs and verifies `dist/Lightwing.app`. It leaves the installed app alone.
