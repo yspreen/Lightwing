@@ -7,15 +7,19 @@
 [Download Lightwing](https://github.com/yspreen/Lightwing/releases/latest/download/Lightwing.zip), unzip it, and drag **Lightwing.app** into Applications. Requires Apple silicon and macOS 14 or later.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pair-dark.svg">
-  <img src="docs/images/pair-light.svg" width="100%" alt="A code editor and a browser preview paired side by side on one Mac display.">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/dusk-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/dusk-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dusk-dark.gif">
+  <img src="docs/images/dusk-light.gif" width="100%" alt="Lightwing pairs Zed with a Safari preview of the Tokyo skyline. After a switch to Terminal, Option-S brings both windows back.">
 </picture>
 
-Lightwing is a menu bar app for macOS. It pairs individual windows, so you can keep a site preview next to your editor even if you have several browser windows open.
+Lightwing is a macOS menu bar app that pairs individual windows. You can keep a Safari preview beside your editor and use another Safari window on its own.
 
-With the example shortcuts enabled, open Zed, press **⌥/** and choose the preview. Lightwing puts Zed on the left and the preview on the right. Switch to your other browser window and press **⌥A** to fill the display. Press **⌥C** to bring Zed and the preview back together.
+Try the [demo shortcuts](#set-up-your-shortcuts) with Zed, Safari and Terminal open.
 
-Press **⌥/** again in either window to unpair them. The active window expands to fill the available space on its display.
+1. Press **⌥Z** to focus Zed, then **⌥/** and click the Safari preview to pair them.
+2. Press **⌥T** to switch to Terminal. Press **⌥S** to bring Safari and Zed back together.
+3. Press **⌥/** again to unpair them. Safari expands to fill the available space.
 
 ## Install
 
@@ -41,22 +45,22 @@ On first launch, Lightwing opens `~/.config/lightwing/config.json` in your defau
 
 Lightwing checks once a second until it reads your first valid config. For later edits, choose **Open Config…** from the menu bar, save your changes, then choose **Reload Config**. If the file has an error, your last working shortcuts stay active.
 
-Here's a smaller config that puts your browsers on **⌥A** and Terminal on **⌥G**.
+To use the shortcuts from the demo, replace the contents of `config.json` with this configuration.
 
 ```json
 {
   "config": {
     "groups": {
-      "A.title": "Browser",
-      "A": ["com.google.Chrome", "com.apple.Safari"],
-      "G": ["com.apple.Terminal"]
+      "Z": ["dev.zed.Zed"],
+      "S": ["com.apple.Safari"],
+      "T": ["com.apple.Terminal"]
     },
     "padding": 12
   }
 }
 ```
 
-Use any uppercase letter A through Z. Lightwing only registers the letters you list. The Shortcuts menu uses the first app's name unless you give the group a title like `"A.title"`. To find an app's bundle ID, run `osascript -e 'id of app "Terminal"'` with its name.
+Use any uppercase letter A through Z. Lightwing only registers the letters you list. The Shortcuts menu uses the first app's name unless you give the group a title like `"S.title": "Browser"`. To find an app's bundle ID, run `osascript -e 'id of app "Terminal"'` with its name.
 
 ## Switch and pair windows
 
