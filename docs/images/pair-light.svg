@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420">
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#c1ecff"/><stop offset="1" stop-color="#4281ed"/></linearGradient>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#63bfff"/><stop offset=".8" stop-color="#fff2d4"/></linearGradient>
+<filter id="blur"><feGaussianBlur stdDeviation="9"/></filter>
+<clipPath id="outer"><rect x="0" y="0" width="1200" height="420" rx="26" fill="white"/></clipPath>
+<clipPath id="photo"><rect x="0" y="0" width="508" height="202" rx="10" fill="white"/></clipPath>
+</defs>
+<g clip-path="url(#outer)">
+<rect x="0" y="0" width="1200" height="420" rx="0" fill="url(#bg)"/>
+<path fill="#fff" opacity=".21" d="M-90 403Q205 476 525 162T1250 0V-24Q827 -143 509 76T-90 403Z"/>
+<path fill="#073a9b" opacity=".28" d="M-50 387Q363 500 670 207T1280 74V439H-50Z"/>
+<g transform="translate(32 32)"><rect x="0" y="5" width="556" height="356" rx="16" fill="#031c52" opacity=".28" filter="url(#blur)"/><rect x="0" y="0" width="556" height="356" rx="16" fill="#ffffff"/><rect x="0" y="0" width="556" height="52" rx="16" fill="#edf3fb"/><rect x="0" y="30" width="556" height="22" rx="0" fill="#edf3fb"/><circle cx="24" cy="26" r="7" fill="#ff6058"/><circle cx="45" cy="26" r="7" fill="#febc2e"/><circle cx="66" cy="26" r="7" fill="#29c840"/><text x="221" y="32" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="600" font-size="17" fill="#233653">index.html</text></g><g transform="translate(612 32)"><rect x="0" y="5" width="556" height="356" rx="16" fill="#031c52" opacity=".28" filter="url(#blur)"/><rect x="0" y="0" width="556" height="356" rx="16" fill="#ffffff"/><rect x="0" y="0" width="556" height="52" rx="16" fill="#edf3fb"/><rect x="0" y="30" width="556" height="22" rx="0" fill="#edf3fb"/><circle cx="24" cy="26" r="7" fill="#ff6058"/><circle cx="45" cy="26" r="7" fill="#febc2e"/><circle cx="66" cy="26" r="7" fill="#29c840"/><text x="221" y="32" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="600" font-size="17" fill="#233653">localhost:3000</text></g>
+<text x="58" y="133" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="18" fill="#72839d">1</text><text x="94" y="133" font-family="Menlo, Consolas, monospace" font-weight="500" font-size="20" fill="#233653"><tspan fill="#045aba">&lt;article&gt;</tspan></text>
+<text x="58" y="166" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="18" fill="#72839d">2</text><text x="94" y="166" font-family="Menlo, Consolas, monospace" font-weight="500" font-size="20" fill="#233653"><tspan fill="#045aba">&#160;&#160;&lt;img </tspan><tspan fill="#233653">src=</tspan><tspan fill="#a63555">"alps.jpg"</tspan><tspan fill="#045aba"> /&gt;</tspan></text>
+<text x="58" y="199" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="18" fill="#72839d">3</text><text x="94" y="199" font-family="Menlo, Consolas, monospace" font-weight="500" font-size="20" fill="#233653"><tspan fill="#233653">&#160;&#160;</tspan><tspan fill="#045aba">&lt;h1&gt;</tspan><tspan fill="#233653">The Japan Alps</tspan><tspan fill="#045aba">&lt;/h1&gt;</tspan></text>
+<text x="58" y="232" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="18" fill="#72839d">4</text><text x="94" y="232" font-family="Menlo, Consolas, monospace" font-weight="500" font-size="20" fill="#233653"><tspan fill="#045aba">&#160;&#160;&lt;p&gt;</tspan></text>
+<text x="58" y="265" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="18" fill="#72839d">5</text><text x="94" y="265" font-family="Menlo, Consolas, monospace" font-weight="500" font-size="20" fill="#233653"><tspan fill="#233653">&#160;&#160;&#160;&#160;A morning in Kamikochi.</tspan></text>
+<text x="58" y="298" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="18" fill="#72839d">6</text><text x="94" y="298" font-family="Menlo, Consolas, monospace" font-weight="500" font-size="20" fill="#233653"><tspan fill="#045aba">&#160;&#160;&lt;/p&gt;</tspan></text>
+<text x="58" y="331" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="18" fill="#72839d">7</text><text x="94" y="331" font-family="Menlo, Consolas, monospace" font-weight="500" font-size="20" fill="#233653"><tspan fill="#045aba">&lt;/article&gt;</tspan></text>
+<rect x="215" y="312" width="2" height="24" rx="0" fill="#045aba"/>
+<g transform="translate(636 104)" clip-path="url(#photo)">
+<rect x="0" y="0" width="508" height="202" rx="0" fill="url(#sky)"/><circle cx="330" cy="56" r="24" fill="#ffefc5"/>
+
+<path fill="#adcff7" d="M0 204L91 85 142 131 216 37 328 152 405 63 524 182V221H0Z"/><path fill="#f4fbff" d="M158 111L216 37 275 98 226 75 208 90 201 70Z M366 108L405 63 451 109 404 87Z"/><path fill="#588fdf" d="M0 126L95 174 153 121 221 160 325 89 437 154 524 95V225H0Z"/><path fill="#2159af" d="M0 148Q135 127 261 194L408 124 524 176V226H0Z"/><path fill="#092e74" d="M0 167Q162 217 303 183T524 155V222H0Z"/></g>
+<text x="636" y="345" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="32" fill="#233653">The Japan Alps</text>
+<text x="637" y="371" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="19" fill="#72839d">A morning in Kamikochi.</text>
+</g></svg>
