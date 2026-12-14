@@ -28,6 +28,12 @@ The script also accepts `CODESIGN_IDENTITY`. If neither variable is set, it look
 
 If you change identities, you may need to grant Accessibility access again. Use `open -a Lightwing --args --setup` when launching the installed app to open the permissions window.
 
+## Publishing updates
+
+Tag stable releases as `vMAJOR.MINOR.PATCH` and upload `Lightwing.zip` with `Lightwing.app` at the archive root. Match the tag to `CFBundleShortVersionString` and set `LSMinimumSystemVersion` to the actual deployment target. Use the same release certificate for each build. A certificate change requires a planned migration.
+
+The updater checks the 100 most recent releases and skips drafts and prereleases. It verifies the GitHub asset digest, the pinned signing certificate, bundle identity and version before checking the Mac's architecture and OS version. It stops on verification errors. Only builds signed with the release certificate can update themselves.
+
 ## Optional Rust Computer Use integration
 
 Lightwing works without the Rust service. If you have the separate Rust Computer Use checkout, you can build the service and test its connection to Lightwing. The scripts expect the checkout at `../rea/rust-computer-use`. Set `RUST_COMPUTER_USE_PATH` to override it. The build uses the locked dependencies in your local Cargo cache.

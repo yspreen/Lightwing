@@ -3,6 +3,8 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu = NSMenu()
+    private lazy var updates = UpdateChecker(report: { [weak self] in self?.notice($0) },
+                                             restart: { [weak self] in self?.quit() })
     private var issues: [String] = []
     private var active = false
     private var registered = false
@@ -65,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         reloadConfig()
         configure()
+        updates.schedule()
         if CommandLine.arguments.contains("--setup") { permissions.show() }
     }
 
@@ -158,8 +161,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             _ = add("Padding…    \(padding) pt", #selector(editPadding))
         }
         menu.addItem(.separator())
+        if updates.checking { _ = add("Checking for Updates…") }
+        else { _ = add("Check for Updates…", #selector(checkForUpdates)) }
         _ = add("Quit Lightwing", #selector(quit))
     }
+
+    @objc private func checkForUpdates() { updates.check(manual: true) }
 
     @objc private func showPermissions() {
         if AXIsProcessTrusted(), !registered { configure() }

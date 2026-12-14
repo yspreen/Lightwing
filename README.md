@@ -29,6 +29,12 @@ Lightwing is signed but not notarized by Apple. If macOS blocks the first launch
 
 Click **Allow** in Lightwing, then enable it under **System Settings → Privacy & Security → Accessibility**. You can reopen setup from **Permissions…** in the menu bar.
 
+## Updates
+
+Starting with 1.0.0, Lightwing checks GitHub once a day. Lightwing installs the newest compatible stable release and restarts in the background. You can also choose **Check for Updates…** from the menu bar. Your config stays in place. Restarting clears window pairs.
+
+If you're on 0.3.0, quit Lightwing, [download the latest release](https://github.com/yspreen/Lightwing/releases/latest/download/Lightwing.zip), and replace the app in Applications. Future updates are automatic.
+
 ## Set up your shortcuts
 
 On first launch, Lightwing opens `~/.config/lightwing/config.json` in your default editor. The file contains an inactive example. Rename `"example"` to `"config"` and save to try it, or replace the file with your own shortcuts.
