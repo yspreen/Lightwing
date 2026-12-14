@@ -7,10 +7,10 @@
 [Download Lightwing](https://github.com/yspreen/Lightwing/releases/latest/download/Lightwing.zip), unzip it, and drag **Lightwing.app** into Applications. Requires Apple silicon and macOS 14 or later.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/dusk-dark.png">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/dusk-light.png">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dusk-dark.gif">
-  <img src="docs/images/dusk-light.gif" width="100%" alt="Lightwing pairs Zed with a Safari preview of the Tokyo skyline. After a switch to Terminal, Option-S brings both windows back.">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/bloom-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/bloom-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/bloom-dark.gif">
+  <img src="docs/images/bloom-light.gif" width="100%" alt="Lightwing pairs Zed with Safari as a flower grows from 11 to 48 petals. After a switch to Terminal, Option-S brings both windows back.">
 </picture>
 
 Lightwing is a macOS menu bar app that pairs individual windows. You can keep a Safari preview beside your editor and use another Safari window on its own.
