@@ -1,0 +1,20 @@
+# Swift Package Manager and app bundles
+.build/
+.swiftpm/
+dist/
+
+# Xcode local state and test results
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+
+# Local signing credentials
+*.p12
+*.p12.password
+
+# Finder metadata
+.DS_Store
+
+# Local project notes
+/SPEC.md
