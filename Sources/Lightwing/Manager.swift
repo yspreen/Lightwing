@@ -356,7 +356,7 @@ final class Manager {
     private func openApplication(_ url: URL, name: String, ticket: Launch) {
         DispatchQueue.main.async {
             let options = NSWorkspace.OpenConfiguration()
-            options.activates = false
+            options.activates = true
             let opened: (NSRunningApplication?, Error?) -> Void = { app, error in
                 self.queue.async {
                     guard self.launch?.token == ticket.token else { return }
