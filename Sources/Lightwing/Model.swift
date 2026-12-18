@@ -100,6 +100,15 @@ struct Binding {
     let code: UInt32
     let bundles: [String]
     let name: String
+    var returnToFirst = false
+
+    // On a repeat press (front app in this group), the app to switch to, or nil to keep today's behavior.
+    // Apps that are neither running nor installed are skipped, so a missing editor never traps the cycle.
+    func next(after current: String?, available: (String) -> Bool) -> String? {
+        guard let current, let i = bundles.firstIndex(of: current) else { return nil }
+        if returnToFirst { return i == 0 || !available(bundles[0]) ? nil : bundles[0] }
+        return (bundles[(i + 1)...] + bundles[..<i]).first(where: available)
+    }
 
     static let safari = "com.apple.Safari"
     static let pair = Binding(letter: "/", code: 44, bundles: [], name: "Pair windows")

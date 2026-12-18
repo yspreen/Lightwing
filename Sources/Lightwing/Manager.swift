@@ -39,6 +39,10 @@ final class Manager {
     private var foreground: pid_t?
     private var selection: Selection?
     private var launch: Launch?
+    // Windows that existed at startup or have had their one chance to fill the display.
+    private var seen = Set<WindowID>()
+    var keepWindowSize = Set<String>()
+    private var dropWatch: Any? // Main thread only.
     private let picker: Picker
     private let report: (String) -> Void
     var displays: [Display] = []
@@ -58,14 +62,27 @@ final class Manager {
             self.queue.async { self.event(pid, element, event) }
         }
         observers[pid] = observer
-        if let observer {
-            DispatchQueue.global(qos: .utility).async { observer.subscribe() }
-        }
+        if let observer { subscribe(observer, pid) }
         return observer
+    }
+
+    // Back off only while the app is still starting, then index the windows it opened meanwhile.
+    private func subscribe(_ observer: WindowObserver, _ pid: pid_t, after delay: Double = 0) {
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + delay) {
+            if observer.subscribe() {
+                if delay > 0 { self.index(pid) }
+            } else if delay < 5 {
+                self.subscribe(observer, pid, after: max(delay * 1.5, 0.1))
+            }
+        }
     }
 
     func startIndexing() {
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
+        let pids = Set(apps.map(\.processIdentifier))
+        queue.async {
+            self.seen = Set(StackEntry.visible(.optionAll).map(\.id).filter { pids.contains($0.pid) })
+        }
         let order = StackEntry.visible().map(\.id)
         switches.update { $0.seed(order) }
         for app in apps { index(app.processIdentifier) }
@@ -79,10 +96,11 @@ final class Manager {
                     .filter { $0.ax.standard }
                 self.queue.async {
                     guard self.observers[pid] === observer else { return }
-                    for window in windows where observer.windows[window.id] == nil {
-                        self.discover(window)
-                    }
+                    let fresh = windows.filter { observer.windows[$0.id] == nil }
+                    fresh.forEach(self.discover)
                     self.completeSwitch(pid)
+                    // A just-launched app's first events can predate its subscription.
+                    if !fresh.isEmpty, self.front == pid { self.remember(pid, allowRestore: false) }
                 }
             }
         }
@@ -134,6 +152,7 @@ final class Manager {
     private func event(_ pid: pid_t, _ element: AXUIElement, _ event: String) {
         if event == kAXUIElementDestroyedNotification {
             if let id = observers[pid]?.windows.first(where: { CFEqual($0.value, element) })?.key {
+                seen.remove(id)
                 closed(id)
             }
             return
@@ -158,7 +177,17 @@ final class Manager {
               element.standard, !isAgent(window), front == pid else { return }
         if let pending = launch, pending.initial == pid, pending.initialWindow != window.id,
            app(pid)?.bundleIdentifier != pending.target { cancelLaunch() }
+        let previous = lastFocused
         record(window)
+        // A new window fills its display once. Native tabs share the frame of the window they came from.
+        // A window torn off mid-drag waits for the drop, so Lightwing doesn't fight the drag.
+        if !seen.contains(window.id), CGEventSource.buttonState(.combinedSessionState, button: .left) {
+            awaitDrop(pid)
+        } else if selection == nil, seen.insert(window.id).inserted,
+           pairs[window.id] == nil, app(pid)?.activationPolicy == .regular, !kept(window), element.resizable,
+           previous?.pid != pid || previous == window.id || previous.flatMap({ observers[pid]?.windows[$0]?.frame }) != element.frame {
+            maximize(window)
+        }
         if let survivor = awaitingSolo[window.id], CFEqual(survivor, element),
            pairs[window.id] == nil, selection == nil, !element.blocked {
             maximize(window)
@@ -184,6 +213,17 @@ final class Manager {
                               raiseSelected: { element.raise() })
     }
 
+    private func awaitDrop(_ pid: pid_t) {
+        DispatchQueue.main.async {
+            guard self.dropWatch == nil else { return }
+            self.dropWatch = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
+                self.dropWatch.map(NSEvent.removeMonitor)
+                self.dropWatch = nil
+                self.queue.async { self.remember(pid, allowRestore: false) }
+            }
+        }
+    }
+
     private func record(_ window: Window) {
         if let old = observers[window.id.pid]?.windows[window.id], !CFEqual(old, window.ax) {
             closed(window.id)
@@ -196,6 +236,7 @@ final class Manager {
 
     func terminated(_ pid: pid_t) {
         switches.update { $0.terminate(pid) }
+        seen = seen.filter { $0.pid != pid }
         if pending?.pid == pid { pending = nil }
         if let observer = observers.removeValue(forKey: pid) {
             observer.stop()
@@ -214,10 +255,15 @@ final class Manager {
         activation.reset()
         members.removeValue(forKey: id)
         guard let live = members.removeValue(forKey: partner.id) else { return }
+        if kept(live) { restore(live, partner.original); return }
         awaitingSolo[live.id] = live.ax
         if front == live.id.pid, AXUIElement.app(live.id.pid).focused?.id == live.id {
             maximize(live)
         }
+    }
+
+    private func kept(_ window: Window) -> Bool {
+        !keepWindowSize.isEmpty && keepWindowSize.contains(window.app?.bundleIdentifier ?? "")
     }
 
     private func isAgent(_ window: Window) -> Bool {
@@ -238,7 +284,12 @@ final class Manager {
             }
             return
         }
-        let bundles = binding.bundles
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        let next = binding.next(after: frontApp?.bundleIdentifier) {
+            !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty ||
+                NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil
+        }
+        let bundles = next.map { [$0] } ?? binding.bundles
         guard let fallback = bundles.first else { return }
         let running = bundles.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
             .filter { !$0.isTerminated }
@@ -248,7 +299,7 @@ final class Manager {
         let protected = excluded.isEmpty && agents?.creating != true ? Set<pid_t>() : safari
         let pids = running.map(\.processIdentifier).filter { agents?.creating != true || !safari.contains($0) }
         let target = switches.snapshot().target(running: pids, excluding: excluded, protected: protected)
-        let initial = front
+        let initial = frontApp?.processIdentifier
         let destination = fallback
         if let (pid, preferred) = target, let application = running.first(where: { $0.processIdentifier == pid }) {
             let guarded = protected.contains(pid)
@@ -416,10 +467,11 @@ final class Manager {
             target.focus(activate: !native)
         }
         record(target)
+        seen.insert(target.id)
     }
 
     private func maximize(_ window: Window, ticket: UInt64? = nil, initial: pid_t? = nil) {
-        guard window.live, !window.ax.blocked, let frame = window.ax.frame,
+        guard !kept(window), window.live, !window.ax.blocked, let frame = window.ax.frame,
               let display = Display.containing(frame, in: displays) else { return }
         guard let rect = display.solo(padding) else { report("Padding is too large for this display."); return }
         if let ticket, (!switches.current(ticket) || front != initial) { return }
@@ -439,12 +491,14 @@ final class Manager {
             return
         }
         if let old = members[left.id], !CFEqual(old.ax, left.ax) { closed(left.id) }
-        if let partner = pairs.remove(left.id) {
+        if let pair = pairs[left.id], let partner = pairs.remove(left.id) {
             activation.reset()
             members.removeValue(forKey: left.id)
             // Expand the selected member first, even if the other app is busy.
-            awaitingSolo[left.id] = left.ax
-            maximize(left)
+            if kept(left) { restore(left, pair.partner(of: partner.id).original) } else {
+                awaitingSolo[left.id] = left.ax
+                maximize(left)
+            }
             if let other = members.removeValue(forKey: partner.id), other.live {
                 restore(other, partner.original)
                 layoutAgents()

@@ -21,8 +21,10 @@ final class WindowObserver {
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
     }
 
-    func watch(_ element: AXUIElement, _ name: String) {
-        AXObserverAddNotification(observer, element, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+    @discardableResult
+    func watch(_ element: AXUIElement, _ name: String) -> Bool {
+        let result = AXObserverAddNotification(observer, element, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+        return result == .success || result == .notificationAlreadyRegistered
     }
 
     func track(_ window: Window) {
@@ -31,9 +33,9 @@ final class WindowObserver {
         watch(window.ax, kAXUIElementDestroyedNotification)
     }
 
-    func subscribe() {
-        watch(root, kAXWindowCreatedNotification)
-        watch(root, kAXFocusedWindowChangedNotification)
+    // A just-launched app rejects notifications until it is ready.
+    func subscribe() -> Bool {
+        [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification].allSatisfy { watch(root, $0) }
     }
 
     func stop() {

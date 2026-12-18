@@ -4,13 +4,15 @@ struct Configuration {
     let padding: Int
     let groups: [String: [String]]
     let titles: [String: String]
+    let returnToFirst: Set<String>
+    let keepWindowSize: Set<String>
 
     static let url = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".config/lightwing/config.json")
 
     static let stock = #"""
     {
-      "hint": "Rename 'example' to 'config' and save to activate your shortcuts. You can change the letters and apps first. Use A.title to name group A, or leave it out to use the first app's name. For later edits, save and choose Reload Config from Lightwing's menu bar icon.",
+      "hint": "Rename 'example' to 'config' and save to activate your shortcuts. You can change the letters and apps first. Use A.title to name group A, or leave it out to use the first app's name. Press a letter again to go to the next app in its group. Add \"A.returnToFirst\": true to go back to group A's first app instead. List bundle IDs under keepWindowSize to stop Lightwing from filling the display with those apps' windows. For later edits, save and choose Reload Config from Lightwing's menu bar icon.",
       "example": {
         "groups": {
           "A.title": "Browser",
@@ -57,25 +59,46 @@ struct Configuration {
         let value = settings["padding"] ?? 12
         guard let padding = value as? Int, CFGetTypeID(value as CFTypeRef) != CFBooleanGetTypeID(), padding >= 0
         else { throw Invalid("Padding must be a nonnegative whole number.") }
+        func bundleIDs(_ value: Any?) -> [String]? {
+            guard let ids = value as? [String],
+                  ids.allSatisfy({ !$0.isEmpty && $0.rangeOfCharacter(from: .whitespacesAndNewlines) == nil })
+            else { return nil }
+            return ids
+        }
+        guard let keep = bundleIDs(settings["keepWindowSize"] ?? [String]()) else {
+            throw Invalid("keepWindowSize needs a list of app bundle IDs.")
+        }
         var groups = [String: [String]]()
         var titles = [String: String]()
+        var returnToFirst = Set<String>()
         for (key, value) in raw {
-            if key.hasSuffix(".title") {
-                let letter = String(key.dropLast(6))
-                guard let title = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                      !title.isEmpty, raw[letter] != nil else {
-                    throw Invalid("Give \(key) a name and a matching group.")
+            let parts = key.split(separator: ".", maxSplits: 1).map(String.init)
+            if parts.count == 2 {
+                let letter = parts[0]
+                if parts[1] == "title" {
+                    guard let title = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                          !title.isEmpty, raw[letter] != nil else {
+                        throw Invalid("Give \(key) a name and a matching group.")
+                    }
+                    titles[letter] = title
+                } else if parts[1] == "returnToFirst" {
+                    guard let on = value as? Bool, CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID(),
+                          raw[letter] != nil else {
+                        throw Invalid("\(key) must be true or false, with a matching group.")
+                    }
+                    if on { returnToFirst.insert(letter) }
+                } else {
+                    throw Invalid("Unknown setting \(key). Use \(letter).title or \(letter).returnToFirst.")
                 }
-                titles[letter] = title
             } else {
                 guard Binding.codes[key] != nil else { throw Invalid("Use one uppercase letter A through Z for each group.") }
-                guard let ids = value as? [String], !ids.isEmpty,
-                      ids.allSatisfy({ !$0.isEmpty && $0.rangeOfCharacter(from: .whitespacesAndNewlines) == nil })
+                guard let ids = bundleIDs(value), !ids.isEmpty
                 else { throw Invalid("Group \(key) needs a list of app bundle IDs.") }
                 groups[key] = ids
             }
         }
-        return Configuration(padding: padding, groups: groups, titles: titles)
+        return Configuration(padding: padding, groups: groups, titles: titles,
+                             returnToFirst: returnToFirst, keepWindowSize: Set(keep))
     }
 
     static func appName(_ id: String) -> String {
@@ -92,7 +115,8 @@ struct Configuration {
             guard let code = Binding.codes[letter], let ids = groups[letter], let first = ids.first else { return nil }
             let name = titles[letter] ?? names[first] ?? resolve(first)
             if titles[letter] == nil { names[first] = name }
-            return Binding(letter: letter, code: code, bundles: ids, name: name)
+            return Binding(letter: letter, code: code, bundles: ids, name: name,
+                           returnToFirst: returnToFirst.contains(letter))
         } + [.pair]
     }
 

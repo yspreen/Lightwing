@@ -322,6 +322,33 @@ extension LightwingTests {
         XCTAssertTrue(try String(contentsOf: file).contains("keep me"))
     }
 
+    func testRepeatPressSettingsAndKeptApps() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let json = #"{"config":{"keepWindowSize":["kept.app"],"groups":{"A":["a.one","a.two"],"A.returnToFirst":true,"E":["e.one"],"E.returnToFirst":false}}}"#
+        try Data(json.utf8).write(to: file)
+        let config = try XCTUnwrap(Configuration.read(from: file))
+        XCTAssertEqual(config.keepWindowSize, ["kept.app"])
+        XCTAssertEqual(config.bindings { $0 }.map(\.returnToFirst), [true, false, false])
+    }
+
+    func testRepeatPressMovesThroughTheGroup() {
+        let apps = ["chrome", "safari", "zed", "missing"]
+        let all = Binding(letter: "A", code: 0, bundles: apps, name: "")
+        var first = all
+        first.returnToFirst = true
+        let available = { (id: String) in id != "missing" }
+        XCTAssertEqual(all.next(after: "chrome", available: available), "safari")
+        XCTAssertEqual(all.next(after: "zed", available: available), "chrome")
+        XCTAssertEqual(all.next(after: "other", available: available), nil)
+        XCTAssertEqual(all.next(after: nil, available: available), nil)
+        XCTAssertEqual(all.next(after: "chrome") { $0 == "chrome" }, nil)
+        XCTAssertEqual(first.next(after: "zed", available: available), "chrome")
+        XCTAssertEqual(first.next(after: "chrome", available: available), nil)
+        XCTAssertEqual(first.next(after: "zed") { $0 != "chrome" }, nil)
+        XCTAssertEqual(Binding(letter: "B", code: 0, bundles: ["solo"], name: "").next(after: "solo") { _ in true }, nil)
+    }
+
     func testInvalidGroupsAndFlatConfigAreRejected() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
@@ -330,7 +357,11 @@ extension LightwingTests {
                      #"{"config":{"groups":{"Z.title":"Missing"}}}"#,
                      #"{"config":{"groups":{"AB":["sample"]}}}"#,
                      #"{"config":{"groups":{},"padding":true}}"#,
-                     #"{"config":{"groups":{},"padding":-1}}"#] {
+                     #"{"config":{"groups":{},"padding":-1}}"#,
+                     #"{"config":{"groups":{"A":["sample"],"A.returnToFirst":1}}}"#,
+                     #"{"config":{"groups":{"Z.returnToFirst":true}}}"#,
+                     #"{"config":{"groups":{"A":["sample"],"A.returntoFirst":true}}}"#,
+                     #"{"config":{"groups":{},"keepWindowSize":"sample"}}"#] {
             try Data(json.utf8).write(to: file)
             XCTAssertThrowsError(try Configuration.read(from: file), json)
         }

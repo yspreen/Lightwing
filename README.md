@@ -64,9 +64,9 @@ Use any uppercase letter A through Z. Lightwing only registers the letters you l
 
 ## Switch and pair windows
 
-Hold Option and press a configured letter to focus the window you used most recently in that group. If none of the apps are running, Lightwing opens the first one in the list.
+Hold Option and press a configured letter to focus the window you used most recently in that group. If none of the apps are running, Lightwing opens the first one in the list. Press the letter again to go to the next app in the group, which opens if it isn't running. Apps that aren't installed are skipped. To have a repeat press go back to the group's first app instead, add `"A.returnToFirst": true` next to group A.
 
-An unpaired window fills its current display. **Padding…** sets the gap around the edges and between paired windows in points. Set it to zero for no gaps.
+An unpaired window fills its current display. New windows fill it the first time you focus them, whether or not a shortcut opened them. New native tabs keep the size of the window they came from. To leave an app's windows at the size you choose, list its bundle ID in `"keepWindowSize": ["com.spotify.client"]` next to `"padding"`. Those windows can still be paired, and return to their earlier size when the pair ends. **Padding…** sets the gap around the edges and between paired windows in points. Set it to zero for no gaps.
 
 The **⌥/** picker lists available windows on the same display and Space. Click a window or use the arrow keys and Return. Press Escape to cancel.
 

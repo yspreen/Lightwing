@@ -61,6 +61,11 @@ extension AXUIElement {
         (value(kAXSubroleAttribute) as? String) == kAXStandardWindowSubrole && !flag(kAXModalAttribute)
     }
 
+    var resizable: Bool {
+        var settable: DarwinBoolean = false
+        return AXUIElementIsAttributeSettable(self, kAXSizeAttribute as CFString, &settable) == .success && settable.boolValue
+    }
+
     var blocked: Bool {
         flag("AXFullScreen") || flag(kAXModalAttribute) ||
         (value("AXSheets") as? [AXUIElement])?.isEmpty == false ||
@@ -132,8 +137,8 @@ struct StackEntry {
     let id: WindowID
     let frame: CGRect
 
-    static func visible() -> [StackEntry] {
-        guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
+    static func visible(_ options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]) -> [StackEntry] {
+        guard let rows = CGWindowListCopyWindowInfo(options, 0)
                 as? [[String: Any]] else { return [] }
         return rows.compactMap { row in
             guard row[kCGWindowLayer as String] as? Int == 0,

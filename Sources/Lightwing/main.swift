@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var config = ConfigFile { [weak self] settings in
         guard let self else { return }
         self.bindings = settings?.bindings() ?? []
+        let keep = settings?.keepWindowSize ?? []
+        self.manager.queue.async { self.manager.keepWindowSize = keep }
         self.setPadding(settings?.padding ?? 12)
         if self.active { self.configure() }
     }
