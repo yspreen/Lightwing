@@ -34,6 +34,8 @@ final class Manager {
     private var members: [WindowID: Window] = [:]
     // Destruction can arrive before macOS hands focus to the surviving window.
     private var awaitingSolo: [WindowID: AXUIElement] = [:]
+    // Kept pair survivors whose earlier frame couldn't be restored yet, e.g. behind a sheet.
+    private var keptFrames: [WindowID: CGRect] = [:]
     private var observers: [pid_t: WindowObserver] = [:]
     private var lastFocused: WindowID?
     private var foreground: pid_t?
@@ -192,6 +194,9 @@ final class Manager {
            pairs[window.id] == nil, selection == nil, !element.blocked {
             maximize(window)
         }
+        if let original = keptFrames[window.id], pairs[window.id] == nil, restore(window, original) {
+            keptFrames.removeValue(forKey: window.id)
+        }
         guard allowRestore, selection == nil, launch == nil,
               let otherID = activation.enter(window.id, in: pairs),
               let selected = members[window.id], CFEqual(selected.ax, element),
@@ -247,6 +252,7 @@ final class Manager {
 
     private func closed(_ id: WindowID) {
         awaitingSolo.removeValue(forKey: id)
+        keptFrames.removeValue(forKey: id)
         observers[id.pid]?.windows.removeValue(forKey: id)
         history.forget(id)
         switches.update { $0.remove(id) }
@@ -255,7 +261,10 @@ final class Manager {
         activation.reset()
         members.removeValue(forKey: id)
         guard let live = members.removeValue(forKey: partner.id) else { return }
-        if kept(live) { restore(live, partner.original); return }
+        if kept(live) {
+            if !restore(live, partner.original) { keptFrames[live.id] = partner.original }
+            return
+        }
         awaitingSolo[live.id] = live.ax
         if front == live.id.pid, AXUIElement.app(live.id.pid).focused?.id == live.id {
             maximize(live)
@@ -478,10 +487,11 @@ final class Manager {
         if window.ax.place(rect) != nil { awaitingSolo.removeValue(forKey: window.id) }
     }
 
-    private func restore(_ w: Window, _ original: CGRect) {
+    @discardableResult
+    private func restore(_ w: Window, _ original: CGRect) -> Bool {
         guard w.live, !w.ax.blocked, let frame = w.ax.frame,
-              let display = Display.containing(frame, in: displays) else { return }
-        w.ax.place(display.clamped(original))
+              let display = Display.containing(frame, in: displays) else { return false }
+        return w.ax.place(display.clamped(original)) != nil
     }
 
     private func togglePair() {
